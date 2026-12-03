@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>paste</title>
+  <style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+      background-color: #29465B;
+      background-image: url('../media/img/bg-index.png');
+      background-repeat: repeat;
+      
+      font-family: "Courier New", Courier, monospace;
+      color: #CC5500;
+      
+      margin: 0;
+      padding: 20px;
+    }
+
+    a { color: #FFFFFF; }
+    a:visited { color: #800080; }
+    a:active { color: #FFFFFF; }
+textarea {
+  width: 100%;
+  height: 70vh;
+  background: #252526;
+  color: #fff;
+  border: 1px solid #444;
+  padding: 1rem;
+  font-size: 14px;
+  resize: vertical; 
+}
+
+button {
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+
+.nav {
+  margin-top: 1.5rem;
+}
+
+.nav a {
+  color: #569cd6;         
+  text-decoration: none;
+}
+
+.nav a:hover {
+  text-decoration: underline;
+}
+  </style>
+</head>
+<body>
+<pre><p>                 _
+ _ __   __ _ ___| |_ ___
+| '_ \ / _` / __| __/ _ \
+| |_) | (_| \__ \ ||  __/
+| .__/ \__,_|___/\__\___|
+|_|
+
+
+</p></pre>
+  <textarea id="editor" placeholder="Paste your text or code here ..."></textarea>
+  <br>
+  <button id="shareBtn">Copy Link</button>
+    <div class="nav">
+    <a href="/index.html">[home]</a>
+  </div>
+
+  <script>
+    const editor = document.getElementById('editor');
+    const shareBtn = document.getElementById('shareBtn');
+
+    async function encode(text) {
+      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      const buf = await new Response(stream).arrayBuffer();
+      const base64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+      return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function decode(encoded) {
+      const base64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+      const binary = atob(base64);
+      const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(stream).text();
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const hash = window.location.hash.slice(1);
+      if (hash) {
+        try {
+          editor.value = await decode(hash);
+        } catch (e) {
+          editor.value = 'Error: Invalid or corrupted paste link.';
+        }
+      }
+    });
+
+    shareBtn.addEventListener('click', async () => {
+      if (!editor.value) return;
+      const hash = await encode(editor.value);
+      window.history.replaceState(null, '', '#' + hash);
+      await navigator.clipboard.writeText(window.location.href);
+      shareBtn.textContent = 'Copied!';
+      setTimeout(() => shareBtn.textContent = 'Copy Shareable Link', 2000);
+    });
+  </script>
+</body>
+</html>
+
