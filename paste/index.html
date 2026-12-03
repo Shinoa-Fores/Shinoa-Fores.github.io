@@ -69,11 +69,14 @@ button {
   <button id="shareBtn">Copy Link</button>
     <div class="nav">
     <a href="/index.html">[home]</a>
+    <a href="?raw" id="rawLink">[raw]</a>
+    <a href="#" id="newLink">[new]</a>
   </div>
-
   <script>
     const editor = document.getElementById('editor');
     const shareBtn = document.getElementById('shareBtn');
+    const newLink = document.getElementById('newLink');
+    const rawLink = document.getElementById('rawLink');
 
     async function encode(text) {
       const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'));
@@ -90,11 +93,29 @@ button {
       return await new Response(stream).text();
     }
 
+    function updateRawHref(hash) {
+      rawLink.href = hash ? `?raw#${hash}` : '?raw';
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
       const hash = window.location.hash.slice(1);
+      const isRaw = new URLSearchParams(window.location.search).has('raw');
+      updateRawHref(hash);
+
       if (hash) {
         try {
-          editor.value = await decode(hash);
+          const text = await decode(hash);
+
+          if (isRaw) {
+            document.getElementById('main-style')?.remove();
+            document.body.innerHTML = '';
+            const pre = document.createElement('pre');
+            pre.textContent = text;
+            document.body.appendChild(pre);
+            return;
+          }
+
+          editor.value = text;
         } catch (e) {
           editor.value = 'Error: Invalid or corrupted paste link.';
         }
@@ -105,11 +126,27 @@ button {
       if (!editor.value) return;
       const hash = await encode(editor.value);
       window.history.replaceState(null, '', '#' + hash);
+      updateRawHref(hash);
       await navigator.clipboard.writeText(window.location.href);
       shareBtn.textContent = 'Copied!';
       setTimeout(() => shareBtn.textContent = 'Copy Shareable Link', 2000);
     });
+
+    newLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      editor.value = '';
+      window.history.replaceState(null, '', window.location.pathname);
+      updateRawHref('');
+      editor.focus();
+    });
+
+    rawLink.addEventListener('click', async (e) => {
+      if (editor.value && !window.location.hash) {
+        e.preventDefault();
+        const hash = await encode(editor.value);
+        window.location.href = `?raw#${hash}`;
+      }
+    });
   </script>
 </body>
 </html>
-
